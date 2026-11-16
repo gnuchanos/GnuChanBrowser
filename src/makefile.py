@@ -226,7 +226,7 @@ def desktop_entry() -> str:
     return "\n".join([
         "[Desktop Entry]",
         "Type=Application",
-        "Name=GnuChanBrowser",
+        "Name=GnuChan Browser",
         "Comment=GnuchanOS web browser (Qt WebEngine)",
         f"Exec={BIN_DIR / PROGRAM}",
         f"TryExec={BIN_DIR / PROGRAM}",
