@@ -24,12 +24,16 @@
 #include "url_utils.h"
 
 #include <QAction>
+#include <QDir>
+#include <QFile>
 #include <QKeySequence>
 #include <QLineEdit>
 #include <QMenu>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTabBar>
 #include <QTabWidget>
+#include <QTextStream>
 #include <QToolBar>
 #include <QUrl>
 #include <QWebEngineDownloadRequest>
@@ -131,11 +135,56 @@ double clamp_zoom(double value)
 
 }  // namespace
 
+void BrowserWindow::loadConfig()
+{
+    homePage = home_url();
+    showTabs = true;
+    int width = 1100;
+    int height = 720;
+
+    const QString configDir = QDir::homePath() + QStringLiteral("/.config/GnuChanBrowser");
+    const QString configPath = configDir + QStringLiteral("/GnuChanBrowser.conf");
+    QFile file(configPath);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&file);
+        while (!in.atEnd()) {
+            QString line = in.readLine().trimmed();
+            if (line.isEmpty() || line.startsWith('#')) continue;
+            const int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            const QString key = line.left(eq).trimmed();
+            QString value = line.mid(eq + 1).trimmed();
+            if (value.size() >= 2 && value.startsWith('"') && value.endsWith('"')) {
+                value = value.mid(1, value.size() - 2);
+            }
+            if (key == QStringLiteral("HomePage") && !value.isEmpty()) {
+                homePage = QUrl::fromUserInput(value);
+            } else if (key == QStringLiteral("ShowTabs")) {
+                showTabs = !(value.compare(QStringLiteral("false"), Qt::CaseInsensitive) == 0 ||
+                             value == QStringLiteral("0"));
+            } else if (key == QStringLiteral("WindowWidth")) {
+                bool ok = false;
+                int v = value.toInt(&ok);
+                if (ok && v >= 640 && v <= 3840) width = v;
+            } else if (key == QStringLiteral("WindowHeight")) {
+                bool ok = false;
+                int v = value.toInt(&ok);
+                if (ok && v >= 480 && v <= 2160) height = v;
+            }
+        }
+    }
+
+    if (!homePage.isValid() || homePage.isEmpty()) {
+        homePage = home_url();
+    }
+    resize(width, height);
+}
+
 BrowserWindow::BrowserWindow(QWidget *parent)
     : QMainWindow(parent)
 {
+    loadConfig();
     setWindowTitle(QStringLiteral("GnuChanBrowser"));
-    resize(1100, 720);
 
     /* One page for every tab, drawn with the engine's settings chosen for a
        processor with no GPU: WebGL off (there is nothing to run it on once the
@@ -222,12 +271,12 @@ BrowserWindow::BrowserWindow(QWidget *parent)
     });
     connect(home, &QAction::triggered, this, [this]() {
         if (QWebEngineView *view = currentView()) {
-            view->setUrl(home_url());
+            view->setUrl(homePage);
         }
     });
     connect(star, &QAction::triggered, this, [this]() { toggleBookmark(); });
     connect(new_tab, &QAction::triggered, this, [this]() {
-        openTab(home_url());
+        openTab(homePage);
         focusAddress();
     });
 
@@ -265,8 +314,11 @@ BrowserWindow::BrowserWindow(QWidget *parent)
     shortcut(QKeySequence::Back, &BrowserWindow::goBack);
     shortcut(QKeySequence::Forward, &BrowserWindow::goForward);
 
-    /* The first tab, and the home page: the browser opens on DuckDuckGo. */
-    openTab(home_url());
+    /* The first tab, and the home page. */
+    if (!showTabs) {
+        tabs->tabBar()->hide();
+    }
+    openTab(homePage);
 }
 
 QWebEngineView *BrowserWindow::addTab(bool switch_to_it)
@@ -364,7 +416,7 @@ QWebEnginePage *BrowserWindow::newTabPage()
 QWebEngineView *BrowserWindow::openTab(const QUrl &url, bool switch_to_it)
 {
     QWebEngineView *view = addTab(switch_to_it);
-    view->setUrl(url.isValid() && !url.isEmpty() ? url : home_url());
+    view->setUrl(url.isValid() && !url.isEmpty() ? url : homePage);
     return view;
 }
 
@@ -406,7 +458,7 @@ void BrowserWindow::closeTab(int index)
     /* Never leave the window empty: closing the last tab opens the home page,
        which is what a browser is expected to do rather than quitting. */
     if (tabs->count() == 0) {
-        openTab(home_url());
+        openTab(homePage);
     }
 }
 
@@ -456,7 +508,7 @@ void BrowserWindow::reloadCurrent()
 
 void BrowserWindow::openNewTab()
 {
-    openTab(home_url());
+    openTab(homePage);
     focusAddress();
 }
 

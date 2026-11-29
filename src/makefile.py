@@ -57,6 +57,8 @@ HEADERS = (
     "bookmarks.h",
     "browser_window.h",
 )
+LANG_SOURCE = "gnuchan_lang.c"
+LANG_HEADER = "gnuchan_lang.h"
 
 ELEVATED_VARIABLE = "GNUCHANBROWSER_ELEVATED"
 
@@ -189,7 +191,7 @@ def build_flags() -> tuple[list[str], list[str]]:
 
 
 def check_sources() -> None:
-    missing = [name for name in (*SOURCES, *HEADERS)
+    missing = [name for name in (*SOURCES, *HEADERS, LANG_SOURCE, LANG_HEADER)
                if not (ROOT / name).is_file()]
     if missing:
         raise SystemExit("error: missing source files: " + ", ".join(missing))
@@ -206,13 +208,19 @@ def build() -> Path:
         raise SystemExit(
             "error: Qt6 was not found by pkg-config; install qt6-base-dev and "
             "qt6-webengine-dev")
+    lang_obj = BUILD / "gnuchan_lang.o"
+    lang_cc = ["gcc", "-std=c99", "-O2", "-I", str(ROOT), "-c",
+               str(ROOT / LANG_SOURCE), "-o", str(lang_obj)]
+    step("Building language support")
+    if run(lang_cc, cwd=ROOT).returncode != 0:
+        raise SystemExit("error: gnuchan_lang.c build failed")
     command = [
         "g++", "-std=c++17", "-Wall", "-Wextra", "-O2",
         "-I", str(ROOT),
         *cflags,
     ]
     command += [str(ROOT / name) for name in SOURCES]
-    command += ["-o", str(output)]
+    command += [str(lang_obj), "-o", str(output)]
     command += libs
 
     step("Building")

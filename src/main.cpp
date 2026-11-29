@@ -21,11 +21,13 @@
  */
 #include "browser_theme.h"
 #include "browser_window.h"
+#include "gnuchan_lang.h"
 
 #include <QApplication>
 #include <QByteArray>
 
 int main(int argc, char **argv) {
+    gnuchan_lang_init();
     /* The engine wants this for a session that runs the setuid-free binary as
        a normal user without a sandbox helper installed. */
     qputenv("QTWEBENGINE_DISABLE_SANDBOX", QByteArrayLiteral("1"));

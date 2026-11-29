@@ -96,10 +96,14 @@ private:
     /* Rebuild the bookmark bar from the list. */
     void rebuildBookmarkBar();
 
+    void loadConfig();
+
     QTabWidget *tabs;
     QLineEdit *address;
     QToolBar *bookmark_bar;
     QList<Bookmark> bookmarks;
+    QUrl homePage;
+    bool showTabs = true;
 };
 
 #endif /* GNUCHAN_BROWSER_WINDOW_H */
